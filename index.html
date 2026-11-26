@@ -836,7 +836,7 @@ h1{font-size:28px}
 <script type="application/json" id="old-eps">[]</script>
 
 <script>
-/* app v1 */
+/* app v2 */
 /* EP Tracker (SYNC): local runtime for the stand-alone app.
    Replaces window.claude.use(...) with versions that keep the data on this device (IndexedDB) and
    sync it automatically through one data file in OneDrive: by the OneDrive folder on a computer
@@ -1310,6 +1310,21 @@ h1{font-size:28px}
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && SY.B && (syncOn() || SY.state === 'error')) { if (SY.state === 'error') SY.state = 'ok'; syncNow(); } });
   window.addEventListener('beforeunload', function (e) { if (saving || (SY.B && SY.dirty !== SY.clean)) { e.preventDefault(); e.returnValue = ''; } });
 
+  /* ---------- Refresh button: fetch the latest from OneDrive now ---------- */
+  async function refreshNow() {
+    var b = document.getElementById('sx-refresh');
+    if (!SY.B) return openSetup();
+    if (SY.state === 'perm') { try { var pr = await SY.B.root.requestPermission({ mode: 'readwrite' }); if (pr !== 'granted') return; setState('ok'); } catch (e) { return; } }
+    if (SY.state === 'auth') return openSetup();
+    if (SY.state === 'error') SY.state = 'ok';
+    if (b) { b.disabled = true; b.classList.add('spin'); }
+    var before = stable(T.c);
+    SY.rev = null; // read the whole file, even if it looks unchanged
+    try { await syncNow(); if (SY.busy) await SY.busy; } catch (e) {}
+    if (b) { b.disabled = false; b.classList.remove('spin'); }
+    if (SY.state === 'ok') pill(stable(T.c) === before ? 'Up to date with ' + CLOUD + ' ' + hhmm(Date.now()) : 'Refreshed from ' + CLOUD + ' ' + hhmm(Date.now()));
+  }
+
   /* ---------- status pill ---------- */
   var pillMsg = '', pillErr = false, pillT = 0;
   function pill(msg, isErr) {
@@ -1560,12 +1575,20 @@ h1{font-size:28px}
       '.sx-two{margin:0;padding-left:20px;display:grid;gap:12px;font-size:14px}.sx-two .btn{margin-top:6px;display:block}',
       '.sx-more,.sx-steps{font-size:14px}.sx-more summary,.sx-steps summary{cursor:pointer;font-weight:600}.sx-in{display:grid;gap:10px;margin-top:10px}',
       '.sx-steps ol{padding-left:20px;display:grid;gap:6px;color:var(--mute)}.sx-steps code{overflow-wrap:anywhere;color:var(--ink);background:var(--soft);padding:1px 4px;border-radius:4px}',
+      '#sx-refresh.spin svg{animation:sx-spin .9s linear infinite}@keyframes sx-spin{to{transform:rotate(360deg)}}#sx-refresh:disabled{opacity:.7;cursor:default}',
+      '@media (max-width:760px),(pointer:coarse) and (max-width:1100px){.appbar:has(#sx-refresh) .iconbtn{width:36px}.appbar:has(#sx-refresh) .brand{display:none}.appbar .views button{flex:none}}',
       '.sx-dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0;font-size:14px}.sx-dl dt{color:var(--mute)}.sx-dl dd{margin:0;overflow-wrap:anywhere}',
       '.sx-list{padding-left:20px;display:grid;gap:6px;font-size:14px;margin:0}',
       '.sx-dlg .fld input{width:100%}',
       '@media (max-width:760px),(pointer:coarse) and (max-width:1100px){#menu.menu{position:fixed;left:16px;right:16px;top:calc(var(--bar) + env(safe-area-inset-top) + 4px);min-width:0;max-height:calc(100dvh - var(--bar) - 24px);overflow:auto}}'
     ].join('\n'));
     document.head.appendChild(css);
+    var mb = document.getElementById('menu-btn'), wrap = mb && mb.closest('.menuwrap');
+    if (wrap && !document.getElementById('sx-refresh')) {
+      var rb = el('button', { type: 'button', class: 'iconbtn', id: 'sx-refresh', 'aria-label': 'Refresh from OneDrive', title: 'Refresh from OneDrive', onclick: refreshNow });
+      rb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>';
+      wrap.parentNode.insertBefore(rb, wrap);
+    }
     var p = el('div', { id: 'lj-status', role: 'status', 'aria-live': 'polite', title: 'Cloud sync', onclick: openSetup });
     document.body.appendChild(p); pill();
   }

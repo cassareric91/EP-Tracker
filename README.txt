@@ -1,4 +1,4 @@
-EP Tracker SYNC – stand-alone app (version 1)
+EP Tracker SYNC – stand-alone app (version 2)
 ===================================================
 
 This is the EP Tracker (SYNC) as an app of its own. It works without the internet and
