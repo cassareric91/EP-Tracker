@@ -105,9 +105,9 @@ b{font-weight:600}
 .st-table tr.on th,.st-table tr.on td{font-weight:700}
 .st-table .tot{font-weight:700;border-left:1px solid var(--line)}
 .st-list{list-style:none;margin:0;padding:0;max-height:420px;overflow:auto}
-.st-list li button{display:grid;grid-template-columns:72px 110px minmax(0,1fr);gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:8px 2px;font:inherit;color:inherit;cursor:pointer}
+.st-list li button{display:grid;grid-template-columns:minmax(72px,max-content) minmax(110px,max-content) minmax(0,1fr);gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:8px 2px;font:inherit;color:inherit;cursor:pointer}
 .st-list li button:hover{background:var(--hover)}
-.st-list .d{color:var(--mute);font-variant-numeric:tabular-nums}
+.st-list .d{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .st-list .s{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .st-list li.empty{color:var(--mute);padding:8px 2px}
 .st-note{font-size:12px;color:var(--mute);margin:0;max-width:110ch}
@@ -467,6 +467,8 @@ span.flag{cursor:default}
 #map-svg{touch-action:none;cursor:grab;user-select:none}
 .mnote{position:absolute;left:50%;top:10px;transform:translateX(-50%);font-size:12px;color:var(--mute);background:color-mix(in srgb,var(--sheet) 85%,transparent);padding:3px 10px;border-radius:999px;pointer-events:none;white-space:nowrap}
 .mnote:empty{display:none}
+.map-hint{position:absolute;inset:0;display:grid;place-items:center;background:rgb(0 0 0/.42);color:#fff;font-size:17px;font-weight:600;text-align:center;padding:20px;pointer-events:none;opacity:0;transition:opacity .2s}
+.map-hint.on{opacity:1}
 #map-svg.drawing{cursor:crosshair}
 #map-base .loc{fill:light-dark(#f6f3ec,#2a2621);stroke:light-dark(#cfc7b9,#463f36);stroke-width:1}
 #map-svg .loc-l{font-size:11px;fill:light-dark(#8a8277,#9a9187);text-anchor:middle;paint-order:stroke;stroke:light-dark(#f6f3ec,#2a2621);stroke-width:3px;pointer-events:none}
@@ -562,7 +564,7 @@ html,body{height:auto}
 .st-grid{grid-template-columns:1fr}
 .hb{grid-template-columns:118px minmax(0,1fr) 30px}
 .st-ctl select{flex:1;min-width:0}
-.st-list li button{grid-template-columns:64px minmax(0,1fr)}
+.st-list li button{grid-template-columns:max-content minmax(0,1fr);column-gap:12px}
 .st-list li button .s{grid-column:2}
 .appbar:has(#fu-wrap:not([hidden])) .brand{display:none}
 .appbar:has(#fu-wrap:not([hidden])) .views button{padding-left:8px;padding-right:8px}
@@ -836,7 +838,7 @@ h1{font-size:28px}
 <script type="application/json" id="old-eps">[]</script>
 
 <script>
-/* app v2 */
+/* app v4 */
 /* EP Tracker (SYNC): local runtime for the stand-alone app.
    Replaces window.claude.use(...) with versions that keep the data on this device (IndexedDB) and
    sync it automatically through one data file in OneDrive: by the OneDrive folder on a computer
@@ -1580,6 +1582,7 @@ h1{font-size:28px}
       '.sx-dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0;font-size:14px}.sx-dl dt{color:var(--mute)}.sx-dl dd{margin:0;overflow-wrap:anywhere}',
       '.sx-list{padding-left:20px;display:grid;gap:6px;font-size:14px;margin:0}',
       '.sx-dlg .fld input{width:100%}',
+      '@media (max-width:760px),(pointer:coarse) and (max-width:1100px){body{padding-bottom:calc(44px + env(safe-area-inset-bottom))}}',
       '@media (max-width:760px),(pointer:coarse) and (max-width:1100px){#menu.menu{position:fixed;left:16px;right:16px;top:calc(var(--bar) + env(safe-area-inset-top) + 4px);min-width:0;max-height:calc(100dvh - var(--bar) - 24px);overflow:auto}}'
     ].join('\n'));
     document.head.appendChild(css);
@@ -3680,8 +3683,8 @@ const MAP = (() => {
     if (M.edit && e.button === 2 && pt != null) { if (M.edit.pts.length > 3) { M.edit.pts.splice(+pt, 1); paintTop(); side(); } return; }
     if (M.edit && pt != null) { gest = { kind: 'drag', i: +pt }; return; }
     if (M.edit && mid != null) { const i = +mid + 1; M.edit.pts.splice(i, 0, wld(...p)); gest = { kind: 'drag', i }; paintTop(); return; }
-    if (P.size === 2) { const [a, b] = [...P.values()]; gest = { kind: 'pinch', d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: M.view.s }; return; }
-    gest = { kind: 'pan', start: p, tx: M.view.tx, ty: M.view.ty, moved: 0, target: e.target };
+    if (P.size === 2) { const [a, b] = [...P.values()]; hint(false); gest = { kind: 'pinch', d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: M.view.s, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; return; }
+    gest = { kind: 'pan', start: p, tx: M.view.tx, ty: M.view.ty, moved: 0, target: e.target, cx: e.clientX, scroll: e.pointerType === 'touch' && !M.draw && !M.edit && !M.meas && !M.snap ? e.clientY : null };
   });
   svg.addEventListener('pointermove', (e) => {
     if (!M.view) return;
@@ -3692,7 +3695,8 @@ const MAP = (() => {
     if (measLive()) { M.meas.cursor = wld(...p); }
     if (!gest) { if (M.draw || measLive()) { paintTop(); if (measLive()) measShow(); } return; }
     if (gest.kind === 'drag') { M.edit.pts[gest.i] = wld(...p); paintTop(); return; }
-    if (gest.kind === 'pinch' && P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); zoomAt((gest.s * d / gest.d) / M.view.s, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); return; }
+    if (gest.kind === 'pinch' && P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; zoomAt((gest.s * d / gest.d) / M.view.s, m[0], m[1]); M.auto = false; M.view.tx += m[0] - gest.m[0]; M.view.ty += m[1] - gest.m[1]; gest.m = m; paintView(); return; }
+    if (gest.kind === 'pan' && gest.scroll != null) { gest.moved = Math.max(gest.moved, Math.hypot(e.clientX - gest.cx, e.clientY - gest.scroll)); const dy = gest.lastY == null ? gest.scroll - e.clientY : gest.lastY - e.clientY; if (gest.moved > 3) { window.scrollBy(0, dy); gest.lastY = e.clientY; if (gest.moved > 12) hint(true); } return; }
     if (gest.kind === 'pan') { gest.moved = Math.max(gest.moved, Math.hypot(p[0] - gest.start[0], p[1] - gest.start[1])); if (gest.moved > 3) { M.auto = false; M.view.tx = gest.tx + p[0] - gest.start[0]; M.view.ty = gest.ty + p[1] - gest.start[1]; paintView(); } else if (M.draw) paintTop(); }
   });
   const end = (e) => {
@@ -3707,6 +3711,13 @@ const MAP = (() => {
     if (!P.size) gest = null;
   };
   svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+  // On a touch screen one finger scrolls the page past the map; this note says how to move the map instead.
+  let hintT = 0;
+  function hint(on) {
+    let n = document.getElementById('map-hint');
+    if (!n) { n = h('div', { class: 'map-hint', id: 'map-hint', 'aria-live': 'polite' }, 'Use two fingers to move the map'); svg.parentNode.appendChild(n); }
+    clearTimeout(hintT); n.classList.toggle('on', !!on); if (on) hintT = setTimeout(() => n.classList.remove('on'), 1600);
+  }
   svg.addEventListener('contextmenu', (e) => { if (M.edit) e.preventDefault(); });
   svg.addEventListener('wheel', (e) => { if (!M.view) return; e.preventDefault(); const p = local(e); zoomAt(Math.exp(-e.deltaY * 0.0015), p[0], p[1]); }, { passive: false });
   svg.addEventListener('dblclick', (e) => { if (measLive()) { measFinish(); return; } if (M.draw || M.edit || M.meas || !M.view) return; const p = local(e); zoomAt(2, p[0], p[1]); });
