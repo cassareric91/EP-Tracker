@@ -202,6 +202,11 @@ textarea{resize:vertical;width:100%}
 .seg button .n{font-weight:400;color:var(--mute);margin-left:6px;font-size:13px}
 .seg button[aria-selected=true]{background:var(--ink);color:var(--bg)}
 .seg button[aria-selected=true] .n{color:inherit;opacity:.75}
+#ep-years .ylab{display:flex;align-items:center;padding:6px 10px 6px 14px;font-weight:600;white-space:nowrap;border-right:1px solid var(--line);background:var(--soft)}
+#ep-years .ylab::after,#ep-years .ygrp::after,.mgrp-l::after,.mtab.grp>button::after{font-size:11px;margin-left:6px;opacity:.7}
+#ep-years .ylab::after,.mgrp-l::after{content:'▾'}
+#ep-years .ygrp::after,.mtab.grp>button::after{content:'▸'}
+#ep-years .yadd{color:var(--accent);font-size:18px;line-height:1;padding:4px 14px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--rule);border-radius:99px;padding:4px 11px 4px 8px;font-size:13px;cursor:pointer;background:var(--sheet);user-select:none}
 .chip input{position:absolute;opacity:0;pointer-events:none}
@@ -365,6 +370,8 @@ details[open]>summary .chev{transform:rotate(90deg)}
 .mtab>button{border:0;background:none;padding:6px 12px;min-height:34px;cursor:pointer;font-weight:600;font-variant-numeric:tabular-nums}
 .mtab .more{padding:6px 8px 6px 2px;color:inherit;opacity:.7}
 .mtab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.mtab.grp .n{font-weight:400;margin-left:5px;font-size:12px}
+.mgrp-l{display:flex;align-items:center;font-weight:600;padding:6px 12px;white-space:nowrap;flex:none;border:1px solid var(--rule);border-radius:8px;background:var(--soft);font-variant-numeric:tabular-nums}
 .mtab.add>button{color:var(--accent);font-size:18px;line-height:1;padding:4px 12px}
 .meeting{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute)}
 .meeting input{font-size:14px;min-height:32px}
@@ -467,6 +474,16 @@ span.flag{cursor:default}
 #map-svg{touch-action:none;cursor:grab;user-select:none}
 .mnote{position:absolute;left:50%;top:10px;transform:translateX(-50%);font-size:12px;color:var(--mute);background:color-mix(in srgb,var(--sheet) 85%,transparent);padding:3px 10px;border-radius:999px;pointer-events:none;white-space:nowrap}
 .mnote:empty{display:none}
+.map-search{position:relative;flex:0 1 320px}
+.map-res{position:absolute;left:0;top:calc(100% + 6px);width:min(420px,calc(100vw - 32px));max-height:340px;overflow:auto;overscroll-behavior:contain;background:var(--sheet);color:var(--ink);border:1px solid var(--rule);border-radius:10px;box-shadow:0 14px 40px rgb(0 0 0/.2);padding:6px;z-index:60}
+.map-res .hit{display:grid;gap:1px;width:100%;text-align:left;border:0;background:none;padding:7px 8px;border-radius:7px;cursor:pointer;font:inherit;color:inherit}
+.map-res .hit:hover,.map-res .hit:focus-visible{background:var(--hover)}
+.map-res .hit span{font-size:13px;color:var(--mute)}
+.map-res h3{margin:8px 8px 2px;font-size:12px;color:var(--mute);font-weight:600;border-bottom:1px solid var(--line);padding-bottom:3px}
+.map-res h3:first-child{margin-top:2px}
+.map-res .hit .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+.map-res .none{padding:8px;color:var(--mute);font-size:14px}
+#map-svg .st-hl{fill:none;stroke:#e5251d;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;opacity:.7;pointer-events:none}
 .map-hint{position:absolute;inset:0;display:grid;place-items:center;background:rgb(0 0 0/.42);color:#fff;font-size:17px;font-weight:600;text-align:center;padding:20px;pointer-events:none;opacity:0;transition:opacity .2s}
 .map-hint.on{opacity:1}
 #map-svg.drawing{cursor:crosshair}
@@ -575,6 +592,11 @@ html,body{height:auto}
 .mc-loc{display:none}
 #ep-years{display:flex;overflow-x:auto;width:100%;scrollbar-width:thin;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 #ep-years button{flex:none}
+#ep-years{flex-wrap:wrap;overflow:visible;gap:6px;border:0;background:none;padding:0;border-radius:0}
+#ep-years>*{flex:none;border:1px solid var(--rule)!important;border-radius:8px;min-height:38px}
+#ep-years>button:not([aria-selected=true]){background:var(--sheet)}
+#ep-years .ylab{background:var(--soft)}
+#ag-tabs{flex-wrap:wrap;overflow:visible;gap:6px}
 #map-pane{display:block}
 .map{height:62vh;margin-bottom:12px}
 .map-side{overflow:visible}
@@ -762,6 +784,7 @@ h1{font-size:28px}
       <button type="button" class="btn primary" id="map-draw" hidden>Draw boundary</button>
     </div>
     <div class="tools">
+      <label class="search map-search"><svg viewBox="0 0 24 24" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" id="map-q" placeholder="Search street, locality, EP, factory or tenant" aria-label="Search streets, localities, EP numbers, factory numbers and tenants on the map" autocomplete="off"><div class="map-res" id="map-res" hidden></div></label>
       <div class="chips" id="map-layers" role="group" aria-label="Layers"></div>
       <label class="scope" style="border:0"><input type="checkbox" id="map-osm" checked> Streets and buildings</label>
       <label class="scope" style="border:0"><input type="checkbox" id="map-labels" checked> Locality names</label>
@@ -838,7 +861,7 @@ h1{font-size:28px}
 <script type="application/json" id="old-eps">[]</script>
 
 <script>
-/* app v4 */
+/* app v9 */
 /* EP Tracker (SYNC): local runtime for the stand-alone app.
    Replaces window.claude.use(...) with versions that keep the data on this device (IndexedDB) and
    sync it automatically through one data file in OneDrive: by the OneDrive folder on a computer
@@ -1949,9 +1972,30 @@ const EP = (() => {
     $('checks').append(h('span', null, label), h('label', null, req), h('label', null, rcv));
   });
 
+  async function addYear(y) {
+    const list = [...new Set([...(M.extra || []), y])].sort((a, b) => a - b);
+    M.extra = list; M.year = y; ls.set('ep-year', y); setHash(); render();
+    try { await S.db.doc('meta/ep-years').set({ years: list, updatedAt: now() }); toast(`Year ${y} added. New EPs received in ${y} go under it.`); } catch (e) { werr(e); }
+  }
   function render() {
-    const years = [...new Set([...FIXED, ...M.rows.map(yearOf).filter(Boolean), M.year])].sort();
-    $('ep-years').replaceChildren(...years.map((y) => h('button', { type: 'button', role: 'tab', id: 'yr-' + y, 'aria-selected': String(y === M.year), onclick: () => { M.year = y; ls.set('ep-year', y); setHash(); render(); } }, String(y), h('span', { class: 'n' }, M.loaded ? String(M.rows.filter((r) => yearOf(r) === y).length) : ''))));
+    const years = [...new Set([...FIXED, ...(M.extra || []), ...M.rows.map(yearOf).filter(Boolean), M.year])].sort();
+    // Years are grouped in fives (2020-24, 2025-29, ...): the group of the year on show is open, the others fold into one button.
+    const cnt = (y) => M.rows.filter((r) => yearOf(r) === y).length, grp = (y) => 2020 + Math.floor((y - 2020) / 5) * 5, cur = grp(M.year);
+    const pickYear = (y) => { M.year = y; ls.set('ep-year', y); setHash(); render(); };
+    const glabel = (g) => g + '–' + String(g + 4).slice(2);
+    const items = [];
+    [...new Set(years.map(grp))].sort((a, b) => a - b).forEach((g) => {
+      const ys = years.filter((y) => grp(y) === g);
+      if (g === cur) {
+        items.push(h('span', { class: 'ylab', 'aria-hidden': 'true' }, glabel(g)));
+        ys.forEach((y) => items.push(h('button', { type: 'button', role: 'tab', id: 'yr-' + y, 'aria-selected': String(y === M.year), onclick: () => pickYear(y) }, String(y), h('span', { class: 'n' }, M.loaded ? String(cnt(y)) : ''))));
+      } else {
+        const thisYear = new Date().getFullYear(), to = ys.includes(thisYear) ? thisYear : ys[ys.length - 1];
+        items.push(h('button', { type: 'button', class: 'ygrp', title: 'Show ' + g + '–' + (g + 4), 'aria-label': 'Show the years ' + g + ' to ' + (g + 4), onclick: () => pickYear(to) }, glabel(g), h('span', { class: 'n' }, M.loaded ? String(ys.reduce((a, y) => a + cnt(y), 0)) : '')));
+      }
+    });
+    if (S.db && S.canWrite) items.push(h('button', { type: 'button', class: 'yadd', title: 'Add another year tab', 'aria-label': 'Add another year tab', onclick: () => addYear(years[years.length - 1] + 1) }, '+'));
+    $('ep-years').replaceChildren(...items);
     { const yb = $('yr-' + M.year), bar = $('ep-years'); if (yb && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = yb.offsetLeft - (bar.clientWidth - yb.offsetWidth) / 2; }
     const all = M.rows.filter((r) => yearOf(r) === M.year).map((r) => ({ ...r, status: statusOf(r) })).sort(byEp);
     const by = (s) => all.filter((r) => r.status === s).length;
@@ -2152,6 +2196,7 @@ const EP = (() => {
     render, close, statusOf, yearOf, statuses: STATUSES,
     get year() { return M.year; }, set year(y) { M.year = y; },
     start() {
+      S.db.doc('meta/ep-years').onSnapshot((x) => { const ys = x.exists && Array.isArray(x.data().years) ? x.data().years.filter((y) => Number.isInteger(y) && y > 2000 && y < 2200) : []; if (String(ys) !== String(M.extra || [])) { M.extra = ys; render(); } }, () => {});
       S.db.collection('eps').onSnapshot((snap) => { M.rows = snap.docs.map((d) => ({ id: d.id, ...d.data() })); M.loaded = true; FU.update(); invalidate('ep', 'agenda', 'map', 'stats'); IO.check(); if (!(snap.metadata && snap.metadata.fromCache)) OLD.run(); }, () => { M.loaded = true; invalidate('ep'); });
     },
     noDb() { M.loaded = true; render(); },
@@ -2685,14 +2730,27 @@ const AG = (() => {
     try { await M.col.doc(id).delete(); if (M.all) M.all = M.all.filter((x) => x.id !== id); status('Item deleted'); if (old) logItem(old, 'Item deleted from ' + (old.stage || 'agenda'), '', '', [{ op: 'set', path: 'agenda_items/' + id, data: noId(old) }]); } catch (e) { werr(e); }
   }
 
+  // A tab named like 12.11.26 belongs to 2026; tabs without a date (DATE) always show.
+  const tabYear = (t) => { const m = /(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4}|\d{2})\s*$/.exec(String(t)); if (!m) return null; const y = +m[3]; return y < 100 ? 2000 + y : y; };
   function renderTabs() {
     const bar = $('ag-tabs');
-    bar.replaceChildren(...M.tabs.map((t) => {
+    const years = [...new Set(M.tabs.map(tabYear).filter((y) => y))].sort((a, b) => a - b);
+    const cur = tabYear(M.tab) || M.tabYear || years[years.length - 1];
+    M.tabYear = cur;
+    const one = (t) => {
       const sel = t === M.tab;
       const w = h('div', { class: 'mtab', role: 'presentation', 'aria-selected': String(sel) }, h('button', { type: 'button', role: 'tab', id: 'mt-' + t.replace(/[^A-Za-z0-9]+/g, '-'), 'aria-selected': String(sel), onclick: () => switchTab(t), oncontextmenu: S.canWrite ? (e) => { e.preventDefault(); tabMenu(t); } : null }, t));
       if (sel && S.canWrite) w.append(h('button', { type: 'button', class: 'more', title: 'Rename or delete this tab', 'aria-label': 'Rename or delete tab ' + t, onclick: () => tabMenu(t) }, '⋯'));
       return w;
-    }), ...(S.canWrite ? [h('div', { class: 'mtab add' }, h('button', { type: 'button', title: 'Add a new meeting tab', 'aria-label': 'Add a new meeting tab', onclick: newTab }, '+'))] : []));
+    };
+    const out = [];
+    years.forEach((y) => {
+      const ts = M.tabs.filter((t) => tabYear(t) === y);
+      if (y === cur || years.length < 2) { if (years.length > 1) out.push(h('span', { class: 'mgrp-l', 'aria-hidden': 'true' }, String(y))); ts.forEach((t) => out.push(one(t))); }
+      else out.push(h('div', { class: 'mtab grp' }, h('button', { type: 'button', title: 'Show the ' + y + ' meetings', 'aria-label': 'Show the ' + y + ' meetings', onclick: () => { M.tabYear = y; switchTab(ts[ts.length - 1]); } }, String(y), h('span', { class: 'n' }, String(ts.length)))));
+    });
+    M.tabs.filter((t) => !tabYear(t)).forEach((t) => out.push(one(t)));
+    bar.replaceChildren(...out, ...(S.canWrite ? [h('div', { class: 'mtab add' }, h('button', { type: 'button', title: 'Add a new meeting tab', 'aria-label': 'Add a new meeting tab', onclick: newTab }, '+'))] : []));
     const s = bar.querySelector('.mtab[aria-selected=true]'); if (s) bar.scrollLeft = Math.max(0, s.offsetLeft - bar.clientWidth / 2);
   }
   function render() {
@@ -3213,19 +3271,20 @@ const MAP = (() => {
     let geo = []; try { geo = JSON.parse($('geo-mt').textContent); } catch (e) {}
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     M.base = geo.map((loc) => {
-      let d = '';
+      let d = ''; const rings = [], bb = [Infinity, Infinity, -Infinity, -Infinity];
       for (const poly of loc.p) for (const ring of poly) {
-        let lon = ring[0], lat = ring[1];
+        let lon = ring[0], lat = ring[1]; const rr = []; rings.push(rr);
         for (let i = 0; i < ring.length; i += 2) {
           if (i) { lon += ring[i]; lat += ring[i + 1]; }
           const [x, y] = toW(lon / 1e5, lat / 1e5);
+          rr.push(x, y); if (x < bb[0]) bb[0] = x; if (y < bb[1]) bb[1] = y; if (x > bb[2]) bb[2] = x; if (y > bb[3]) bb[3] = y;
           if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
           d += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
         }
         d += 'Z';
       }
       const c = toW(loc.c[0], loc.c[1]);
-      return { name: loc.n, d, c };
+      return { name: loc.n, d, c, rings, bb };
     });
     M.bounds = [minX, minY, maxX, maxY];
     gBase.replaceChildren(...M.base.map((b) => sv('path', { d: b.d, class: 'loc', 'vector-effect': 'non-scaling-stroke' })));
@@ -3266,6 +3325,7 @@ const MAP = (() => {
     const kids = [];
     if (M.labels && M.view.s > 0.012 && !(D.on && M.view.s >= 0.8)) M.base.forEach((b) => { const [x, y] = scr(b.c); kids.push(sv('text', { x: x.toFixed(1), y: y.toFixed(1), class: 'loc-l' })); kids[kids.length - 1].textContent = b.name; });
     if (M.view.s >= S500 / 5 * 0.97) visibleSites().forEach((s) => { const w = ptsOf(s); if (w.length < 3) return; const [x, y] = scr(centroid(w)); const t = sv('text', { x: x.toFixed(1), y: y.toFixed(1), class: 'site-l' + (s.id === M.sel ? ' on' : '') }); t.textContent = nameOf(s) || refOf(s.ep); kids.push(t); });
+    if (M.hl) M.hl.roads.forEach((r) => { const pts = []; for (let i = 0; i < r.p.length; i += 2) { const [x, y] = scr([r.p[i], r.p[i + 1]]); pts.push(x.toFixed(1) + ',' + y.toFixed(1)); } kids.push(sv('polyline', { points: pts.join(' '), class: 'st-hl' })); });
     snapPaint(kids); measPaint(kids);
     if (M.draft) kids.push(sv('polygon', { points: M.draft.pts.map(scr).map((p) => p.join(',')).join(' '), class: 'draft' }));
     const shape = M.draw ? M.draw.pts : M.edit ? M.edit.pts : null;
@@ -3320,30 +3380,8 @@ const MAP = (() => {
     if (M.edit) { box.replaceChildren(h('h2', null, 'Editing the shape'), h('p', { class: 'msg' }, 'Drag a corner to move it. Drag a small dot on an edge to add a corner there. Right-click a corner to remove it.'), h('p', { class: 'msg' }, 'Area ' + area(areaOf(M.edit.pts))), h('div', { class: 'uacts' }, h('button', { type: 'button', class: 'btn primary', onclick: saveShape }, 'Save shape'), h('button', { type: 'button', class: 'btn', onclick: () => { M.edit = null; paintTop(); side(); } }, 'Cancel'))); return; }
     const site = M.draft || M.sites.find((s) => s.id === M.sel);
     if (site) { box.replaceChildren(...editor(site)); return; }
-    // Only the search box shows until something is searched; results then list matching EPs and any boundary drawn for them.
-    const words = M.q.toLowerCase().split(/\s+/).filter(Boolean);
-    const input = h('label', { class: 'search', style: 'flex:none' }, h('input', { type: 'search', id: 'map-q', placeholder: 'Search EP, factory, works…', value: M.q, 'aria-label': 'Search EPs', oninput: (e) => { M.q = e.target.value; const pos = e.target.selectionStart; side(); const n = $('map-q'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } } }));
-    const out = h('div', { class: 'map-results', id: 'map-results' });
-    if (words.length) {
-      const has = (txt) => words.every((w) => txt.toLowerCase().includes(w));
-      const eps = EP.rows.filter((r) => has([r.ep, r.factory, r.description, r.comments].join(' '))).sort((a, b) => String(b.received || '').localeCompare(String(a.received || ''))).slice(0, 25);
-      const epRefs = new Set(eps.map((r) => refOf(r.ep)));
-      const loose = M.sites.filter((s) => !epRefs.has(refOf(s.ep)) && has([nameOf(s), s.ep, notesOf(s)].join(' ')));
-      const card = (r) => {
-        const ref = refOf(r.ep), st = EP.statusOf(r), step = stepOf(r), mine = M.sites.filter((s) => refOf(s.ep) === ref);
-        return h('div', { class: 'ep-hit' },
-          h('div', { class: 'ep-hit-h' }, h('span', { class: 'sw', style: `background:${colorOf(st)}` }), h('b', null, ref || r.ep), h('span', null, r.factory || ''), h('span', { class: 'st', style: `color:${colorOf(st)}` }, labelOf(st))),
-          r.description ? h('p', null, r.description) : null,
-          step ? h('p', { class: 'msg' }, 'Latest step' + (step.date ? ' · ' + fmt(step.date) : '') + ': ' + (step.note || '')) : null,
-          h('div', { class: 'uacts', style: 'flex-wrap:wrap' },
-            ...mine.map((s, i) => h('button', { type: 'button', class: 'btn sm primary', onclick: () => select(s.id, true) }, mine.length > 1 ? `Show boundary ${i + 1}` : 'Show on map')),
-            S.canWrite && S.db && !mine.length ? h('button', { type: 'button', class: 'btn sm', onclick: () => { startDraw(); M.drawFor = ref; side(); } }, 'Draw boundary') : null,
-            refBtn(ref, 'tag')));
-      };
-      out.append(...eps.map(card), ...loose.map((s) => h('div', { class: 'ep-hit' }, h('div', { class: 'ep-hit-h' }, h('span', { class: 'sw', style: `background:${colorOf(layerOf(s))}` }), h('b', null, titleOf(s)), h('span', { class: 'st' }, labelOf(layerOf(s)))), h('div', { class: 'uacts' }, h('button', { type: 'button', class: 'btn sm primary', onclick: () => select(s.id, true) }, 'Show on map')))));
-      if (!eps.length && !loose.length) out.append(h('p', { class: 'msg' }, 'Nothing matches your search.'));
-    }
-    box.replaceChildren(input, out);
+    // Nothing picked: a short note. Streets are found with the search field above the map; EPs with the search in the top bar.
+    box.replaceChildren(h('h2', null, 'Sites'), h('p', { class: 'msg' }, M.sites.length ? 'Click a site on the map to see its details and edit it.' : 'No sites yet.'), S.canWrite && S.db ? h('p', { class: 'msg' }, 'Use Draw boundary or Add by coordinates to add one.') : null, h('p', { class: 'msg' }, 'To find an EP\'s site, search for the EP in the top bar and choose Open in Mapping.'));
   }
   function editor(site) {
     const isNew = site === M.draft, w = isNew ? site.pts : ptsOf(site), linked = epOf(site), layer = layerOf(site), can = S.canWrite && !!S.db;
@@ -3414,6 +3452,82 @@ const MAP = (() => {
       D.grid = grid; D.st = 'ready';
     } catch (e) { D.st = 'failed'; }
     paintDetail();
+  }
+  /* ---------- street search: names from the same OpenStreetMap extract, with the locality each street is in ---------- */
+  const SR = { idx: null, t: 0 };
+  const norm = (s) => String(s || '').toLowerCase().replace(/ħ/g, 'h').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  function locOf(x, y) {
+    for (const b of M.base) {
+      if (!b.bb || x < b.bb[0] || x > b.bb[2] || y < b.bb[1] || y > b.bb[3]) continue;
+      let ins = false;
+      for (const r of b.rings) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const xi = r[i], yi = r[i + 1], xj = r[j], yj = r[j + 1]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins; }
+      if (ins) return b.name;
+    }
+    let best = '', bd = Infinity; M.base.forEach((b) => { const d = (b.c[0] - x) ** 2 + (b.c[1] - y) ** 2; if (d < bd) { bd = d; best = b.name; } }); return best;
+  }
+  async function streetIndex() {
+    await loadDetail(); if (D.st !== 'ready' || !M.base) return null;
+    const g = new Map();
+    D.roads.forEach((r) => {
+      const name = r.n != null && r.n >= 0 ? D.names[r.n] : null; if (!name) return;
+      const i = Math.floor(r.p.length / 4) * 2, loc = locOf(r.p[i], r.p[i + 1]) || '', key = r.n + '|' + loc;
+      let e = g.get(key); if (!e) g.set(key, (e = { name, loc, roads: [], bb: [Infinity, Infinity, -Infinity, -Infinity] }));
+      e.roads.push(r); e.bb = [Math.min(e.bb[0], r.bb[0]), Math.min(e.bb[1], r.bb[1]), Math.max(e.bb[2], r.bb[2]), Math.max(e.bb[3], r.bb[3])];
+    });
+    SR.idx = [...g.values()].map((e) => ({ ...e, key: norm(e.name + ' ' + e.loc), nk: norm(e.name) }));
+    return SR.idx;
+  }
+  {
+    const q = $('map-q'), res = $('map-res');
+    const show = (nodes) => { res.replaceChildren(...nodes); res.hidden = false; };
+    async function search() {
+      const t = norm(q.value);
+      if (t.length < 2) { res.hidden = true; if (!q.value) { M.hl = null; paintTop(); } return; }
+      if (!SR.idx) { show([h('div', { class: 'none' }, 'Loading street names…')]); await streetIndex(); if (norm(q.value) !== t) return; }
+      const words = t.split(' '), has = (txt) => { const k = norm(txt); return words.every((w) => k.includes(w)); };
+      // tenants come from the Committee Agenda items for each EP
+      let tenants = new Map();
+      try { (await AG.all()).forEach((d) => { const ref = refOf(d.ref); if (ref && d.tenant) { const l = tenants.get(ref) || new Set(); l.add(d.tenant); tenants.set(ref, l); } }); } catch (e) {}
+      if (norm(q.value) !== t) return;
+      const tenOf = (ref) => [...(tenants.get(ref) || [])].join(', ');
+      const groups = [];
+      // EPs and sites: EP number, factory number, tenant, site name and notes
+      const eps = EP.rows.filter((r) => has([r.ep, refOf(r.ep), r.factory, tenOf(refOf(r.ep))].join(' '))).sort((a, b) => String(b.received || '').localeCompare(String(a.received || ''))).slice(0, 15);
+      const seen = new Set(), siteHits = [], noSite = [];
+      eps.forEach((r) => { const ref = refOf(r.ep), mine = M.sites.filter((x) => refOf(x.ep) === ref); if (mine.length) mine.forEach((x) => { if (!seen.has(x.id)) { seen.add(x.id); siteHits.push([x, r]); } }); else noSite.push(r); });
+      M.sites.forEach((x) => { if (!seen.has(x.id) && has([nameOf(x), x.ep, notesOf(x), tenOf(refOf(x.ep))].join(' '))) { seen.add(x.id); siteHits.push([x, epOf(x)]); } });
+      if (siteHits.length) groups.push(h('h3', null, 'Sites on the map'), ...siteHits.slice(0, 15).map(([x, r]) => { const st = layerOf(x), ten = tenOf(refOf(x.ep)); return h('button', { type: 'button', class: 'hit', onclick: () => { res.hidden = true; M.hl = null; select(x.id, true); } }, h('b', null, h('span', { class: 'sw', style: `background:${colorOf(st)}` }), titleOf(x) + (r && r.factory && nameOf(x) !== r.factory ? ' · ' + r.factory : '')), h('span', null, [refOf(x.ep), ten, labelOf(st)].filter(Boolean).join(' · '))); }));
+      if (noSite.length) groups.push(h('h3', null, 'EPs with no boundary yet'), ...noSite.slice(0, 8).map((r) => { const ref = refOf(r.ep), ten = tenOf(ref); return h('button', { type: 'button', class: 'hit', onclick: () => { res.hidden = true; if (S.canWrite && S.db) { startDraw(); M.drawFor = ref; side(); } else openRef(ref); } }, h('b', null, (ref || r.ep) + (r.factory ? ' · ' + r.factory : '')), h('span', null, [ten, S.canWrite && S.db ? 'No boundary yet: choose to draw it' : 'No boundary yet'].filter(Boolean).join(' · '))); }));
+      // localities
+      const locs = (M.base || []).filter((b) => has(b.name)).slice(0, 6);
+      if (locs.length) groups.push(h('h3', null, 'Localities'), ...locs.map((b) => h('button', { type: 'button', class: 'hit', onclick: () => { res.hidden = true; q.value = b.name; M.hl = null; M.auto = false; fitTo(b.bb, 30); } }, h('b', null, b.name), h('span', null, 'Locality'))));
+      // streets
+      if (SR.idx) {
+        const st = SR.idx.filter((e) => words.every((w) => e.key.includes(w))).sort((a, b) => (a.nk.startsWith(t) ? 0 : 1) - (b.nk.startsWith(t) ? 0 : 1) || a.name.localeCompare(b.name) || a.loc.localeCompare(b.loc)).slice(0, 30);
+        if (st.length) groups.push(h('h3', null, 'Streets'), ...st.map((e) => h('button', { type: 'button', class: 'hit', onclick: () => goStreet(e) }, h('b', null, e.name), h('span', null, e.loc || 'Malta'))));
+      }
+      show(groups.length ? groups : [h('div', { class: 'none' }, SR.idx ? 'Nothing matches. Try fewer letters.' : 'Nothing matches. Street names could not be loaded.')]);
+    }
+    function goStreet(e) {
+      res.hidden = true; q.value = e.name + (e.loc ? ', ' + e.loc : '');
+      const cb = $('map-osm'); if (!cb.checked) { cb.checked = true; cb.dispatchEvent(new Event('change')); }
+      const b = e.bb, cx0 = (b[0] + b[2]) / 2, cy0 = (b[1] + b[3]) / 2, w = Math.max(b[2] - b[0], 180), hh = Math.max(b[3] - b[1], 180);
+      M.auto = false; M.hl = { roads: e.roads }; fitTo([cx0 - w / 2, cy0 - hh / 2, cx0 + w / 2, cy0 + hh / 2], 50);
+    }
+    q.addEventListener('input', () => { clearTimeout(SR.t); SR.t = setTimeout(search, 160); });
+    q.addEventListener('focus', () => { if (norm(q.value).length >= 2 && res.children.length) res.hidden = false; });
+    q.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { q.value = ''; res.hidden = true; M.hl = null; paintTop(); }
+      else if (e.key === 'Enter') { e.preventDefault(); const b = res.hidden ? null : res.querySelector('.hit'); if (b) b.click(); }
+      else if (e.key === 'ArrowDown') { const b = res.querySelector('.hit'); if (b) { e.preventDefault(); b.focus(); } }
+    });
+    res.addEventListener('keydown', (e) => {
+      const hs = [...res.querySelectorAll('.hit')], i = hs.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' && i < hs.length - 1) { e.preventDefault(); hs[i + 1].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); (i > 0 ? hs[i - 1] : q).focus(); }
+      else if (e.key === 'Escape') { res.hidden = true; q.focus(); }
+    });
+    document.addEventListener('pointerdown', (e) => { if (!res.hidden && !e.target.closest('.map-search')) res.hidden = true; });
   }
   // Colours follow the page's light or dark theme.
   function colours(scheme) {
