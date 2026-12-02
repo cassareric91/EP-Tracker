@@ -1,4 +1,4 @@
-EP Tracker – stand-alone app (version 15)
+EP Tracker – stand-alone app (version 17)
 ===================================================
 
 This is the EP Tracker as an app of its own. It works without the internet and
@@ -58,5 +58,7 @@ and the latest data is fetched when the app opens or you come back to it.
      Each To-Do job counts as its own record.
 
 6. UPDATING
-   Replace index.html and sw.js on the site with the new ones. The app picks up the new
-   version the next time it opens online.
+   Replace index.html and sw.js on the site with the new ones. Each device then shows an
+   "Update available · Update now" button (and a dot on the ⋮ menu) the next time the app is
+   opened or brought back to the screen while online. Tap it: the app saves and syncs, then
+   restarts on the new version. You can also choose ⋮ › Check for updates at any time.

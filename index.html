@@ -45,6 +45,8 @@ b{font-weight:600}
 .seg button{border:0;background:none;font:inherit;font-weight:600;color:var(--mute);padding:6px 14px;border-radius:7px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .st-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.st-est{font-size:14px;color:var(--mute)}
+.st-est select{color:var(--ink);min-width:9em}
 .st-ctl select,.st-d input{font:inherit;font-size:15px;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--sheet);color:var(--ink)}
 .st-d{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)}
 .st-step{border:1px solid var(--rule);background:var(--sheet);color:var(--ink);font-size:22px;line-height:1;width:36px;height:36px}
@@ -763,6 +765,7 @@ h1{font-size:28px}
         <select id="st-year" aria-label="Year"></select>
         <button type="button" class="iconbtn st-step" id="st-next" aria-label="Next month">›</button>
       </div>
+      <label class="st-ctl st-est" title="Filters the endorsement figures; technical jobs always show every estate">Estate <select id="st-estate" aria-label="Estate for endorsement figures"><option value="">All estates</option></select></label>
       <div class="st-ctl" id="st-period" hidden>
         <label class="st-d">From <input type="date" id="st-from"></label>
         <label class="st-d">To <input type="date" id="st-to"></label>
@@ -871,7 +874,8 @@ h1{font-size:28px}
 <script type="application/json" id="old-eps">[]</script>
 
 <script>
-/* app v15 */
+/* app v17 */
+window.EPT_APP_VERSION = "17";
 /* EP Tracker (SYNC): local runtime for the stand-alone app.
    Replaces window.claude.use(...) with versions that keep the data on this device (IndexedDB) and
    sync it automatically through one data file in OneDrive: by the OneDrive folder on a computer
@@ -1586,6 +1590,49 @@ h1{font-size:28px}
     var go = btn('Erase', function () { if (!go.classList.contains('arm')) { go.classList.add('arm'); go.textContent = 'Tap again to erase'; return; } go.disabled = true; eraseAll(); }, 'danger solid');
     modal('Erase all data', [note('This empties this device: its EP List, To-Do list, agenda, map sites, activity log and sync settings. The shared OneDrive file and other devices are not changed.'), SY.B ? note('This device will be disconnected from cloud sync.') : null], [btn('Cancel', closeModal), go]);
   }
+
+  /* ---------- app updates (installed app only) ----------
+     The hosted sw.js names the newest version. When it differs from this copy, an Update button
+     appears; it saves and syncs first, lets the new service worker take over, then reloads. */
+  var UP = { cur: String(window.EPT_APP_VERSION || ''), avail: '', last: 0, busy: false, checked: '' };
+  function upCan() { return /^https?:$/.test(location.protocol) && 'serviceWorker' in navigator && !!UP.cur; }
+  function upCheck(manual) {
+    if (!upCan() || !navigator.onLine) { if (manual) upTell("You're offline. Try again when you're back online."); return P(); }
+    UP.last = Date.now();
+    return fetch('sw.js?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+      var m = /VERSION = '[^']*?v(\d+)'/.exec(t || ''); UP.checked = new Date().toTimeString().slice(0, 5);
+      UP.avail = m && m[1] !== UP.cur ? m[1] : '';
+      upShow('');
+      if (manual) { if (UP.avail) modal('Update available', [note('Version ' + UP.avail + ' of EP Tracker is ready (this device has version ' + UP.cur + '). Updating keeps all your data and sync settings.')], [btn('Later', closeModal), btn('Update now', function () { closeModal(); upApply(); }, 'solid')]); else upTell('You have the latest version (version ' + UP.cur + ').'); }
+    }).catch(function () { if (manual) upTell("Couldn't check for updates. Try again later."); });
+  }
+  function upTell(t) { modal('Check for updates', [note(t)], [btn('Close', closeModal)]); }
+  function upShow(msg) {
+    var b = document.getElementById('lj-update'), mi = document.getElementById('m-update'), ck = document.getElementById('m-upcheck'), mb = document.getElementById('menu-btn');
+    if (b) b.hidden = !UP.avail;
+    if (mi) { mi.hidden = !UP.avail; var s1 = mi.querySelector('.sub'); if (s1) s1.textContent = 'Version ' + UP.avail + ' is ready. Your data stays as it is.'; }
+    if (ck) { var s2 = ck.querySelector('.sub'); if (s2) s2.textContent = 'This is version ' + UP.cur + (UP.checked ? ' · checked ' + UP.checked : ''); }
+    if (mb) mb.classList.toggle('lj-upd', !!UP.avail);
+  }
+  function upApply() {
+    if (UP.busy) return; UP.busy = true;
+    var b = document.getElementById('lj-update'); if (b) { b.disabled = true; b.textContent = 'Updating…'; }
+    clearTimeout(saveTimer);
+    var done = false, go = function () { if (done) return; done = true; window.onbeforeunload = null; location.reload(); };
+    Promise.resolve(saving || dirtyCols.size ? saveNow() : null)
+      .then(function () { return SY.B && syncOn() && SY.dirty !== SY.clean ? syncNow() : null; })
+      .catch(function () {})
+      .then(function () {
+        if (SY.B && SY.dirty !== SY.clean) { UP.busy = false; if (b) { b.disabled = false; b.textContent = 'Update now'; } pill('Not synced yet. Try Update again in a moment.'); return; }
+        navigator.serviceWorker.addEventListener('controllerchange', go);
+        navigator.serviceWorker.getRegistration().then(function (r) { return r ? r.update() : null; }).catch(function () {}).then(function () { setTimeout(go, 2500); });
+      });
+  }
+  if (upCan()) {
+    window.addEventListener('load', function () { setTimeout(function () { upCheck(false); }, 2000); });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && Date.now() - UP.last > 10 * 60000) upCheck(false); });
+    window.addEventListener('online', function () { if (Date.now() - UP.last > 10 * 60000) upCheck(false); });
+  }
   function addMenu() {
     var m = document.getElementById('menu'); if (!m || document.getElementById('m-sync')) return;
     var ex = document.getElementById('m-export'); if (ex) { var s = ex.querySelector('.sub'); if (s) s.textContent = 'Everything on this device in one file, the activity log included'; }
@@ -1597,14 +1644,21 @@ h1{font-size:28px}
     });
     ins.hidden = !(installEvt || (isIOS() && !standalone() && canRedirect()));
     m.appendChild(ins);
+    if (upCan()) {
+      var upd = item('m-update', 'Update app', '', upApply); upd.hidden = true; upd.style.color = 'var(--ok,#1a7f4b)'; upd.style.fontWeight = '600'; var us = upd.querySelector('.sub'); if (us) us.style.fontWeight = '400'; m.insertBefore(upd, m.firstChild);
+      m.appendChild(item('m-upcheck', 'Check for updates', '', function () { upCheck(true); }));
+    }
     m.appendChild(item('m-uninstall', 'Uninstall app', 'Steps for each kind of device', uninstallSteps));
     m.appendChild(item('m-erase', 'Erase all data', 'Empties this device only, never the shared file', eraseAsk, true));
-    menuStatus();
+    menuStatus(); upShow('');
   }
   function addChrome() {
     var css = el('style', null, [
       '#lj-status{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));z-index:65;font-size:12px;line-height:1.3;padding:4px 10px;border-radius:999px;background:var(--sheet);color:var(--mute);border:1px solid var(--rule);box-shadow:0 2px 8px rgb(0 0 0/.08);cursor:pointer;max-width:calc(100vw - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '#lj-status.bad{color:#fff;background:var(--bad);border-color:var(--bad)}',
+      '#lj-update{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));z-index:66;font:inherit;font-size:13px;font-weight:600;padding:7px 14px;border-radius:999px;border:0;background:var(--ink);color:var(--paper,#fff);box-shadow:0 4px 14px rgb(0 0 0/.18);cursor:pointer}',
+      '@media (max-width:600px){#lj-update .lj-long{display:none}}#lj-update[hidden]{display:none}#lj-update:disabled{opacity:.7;cursor:default}',
+      '#menu-btn.lj-upd{position:relative}#menu-btn.lj-upd::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--bad,#d33)}',
       '.sx-dlg{top:max(16px,6vh);max-height:calc(100dvh - 32px);overflow:auto;width:min(560px,calc(100% - 32px))}',
       '.sx-body{display:grid;gap:10px}.sx-body .msg.ok{color:var(--ok)}',
       '.sx-two{margin:0;padding-left:20px;display:grid;gap:12px;font-size:14px}.sx-two .btn{margin-top:6px;display:block}',
@@ -1625,6 +1679,7 @@ h1{font-size:28px}
       rb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>';
       wrap.parentNode.insertBefore(rb, wrap);
     }
+    if (upCan() && !document.getElementById('lj-update')) { var ub = el('button', { type: 'button', id: 'lj-update', title: 'A new version of the app is ready' }, el('span', { class: 'lj-long', text: 'Update available · ' }), 'Update now'); ub.hidden = true; ub.addEventListener('click', upApply); document.body.appendChild(ub); }
     var p = el('div', { id: 'lj-status', role: 'status', 'aria-live': 'polite', title: 'Cloud sync', onclick: openSetup });
     document.body.appendChild(p); pill();
   }
@@ -3025,7 +3080,11 @@ const ST = (() => {
     y: +now0.slice(0, 4), m: +now0.slice(5, 7),
     from: iso(+now0.slice(0, 4), 1, 1), to: now0,
     metric: 'received', ag: null, agAt: 0, loading: false,
+    est: ls.get('st-estate') || '',
   };
+  // The estate a factory number belongs to: its letters, e.g. KKW300D -> KKW. Jobs carry their own estate.
+  const estOf = (f) => { const m = /^\s*([A-Za-z]{2,6})\s*-?\s*\d/.exec(String(f || '')); return m && m[1].toUpperCase() !== 'VARIOUS' ? m[1].toUpperCase() : ''; };
+  const epEst = (r) => (r ? estOf(r.factory) : '');
   const METRICS = [
     { key: 'received', label: 'Endorsement requests received', short: 'Received' },
     { key: 'agenda', label: 'Pending in the latest agenda', short: 'Pending (agenda)' },
@@ -3043,7 +3102,7 @@ const ST = (() => {
     const refusedAt = {};
     ag.items.forEach((d) => { const ref = refOf(d.ref), dt = ag.dates[d.tab]; if (!ref || !ISO.test(dt || '')) return; if (!refusedAt[ref] || dt > refusedAt[ref]) refusedAt[ref] = dt; });
     EP.rows.forEach((r) => {
-      const base = { kind: 'ep', r, title: refOf(r.ep) || r.ep, sub: [r.factory, r.description].filter(Boolean).join(' · ') };
+      const base = { kind: 'ep', r, est: epEst(r), title: refOf(r.ep) || r.ep, sub: [r.factory, r.description].filter(Boolean).join(' · ') };
       if (ISO.test(r.received || '')) out.received.push({ ...base, date: r.received });
       if (ISO.test(r.in_principle || '')) out.principle.push({ ...base, date: r.in_principle });
       if (ISO.test(r.nol || '')) out.nol.push({ ...base, date: r.nol });
@@ -3054,13 +3113,17 @@ const ST = (() => {
     const shut = (d) => { const ref = refOf(d.ref), r = ref ? EP.byRef(ref)[0] : null; return !!r && ['Completed', 'Refused', 'Closed', 'On Hold'].includes(EP.statusOf(r)); };
     const onHold = (d) => /on hold/i.test(`${d.committee_instructions || ''} ${d.comments || ''}`);
     const lt = ag.latest, ltDate = ISO.test(ag.dates[lt] || '') ? ag.dates[lt] : now0;
-    ag.items.forEach((d) => { if (d.tab !== lt || d.done || onHold(d) || shut(d)) return; out.agenda.push({ kind: 'ag', d, date: ltDate, title: d.factory || refOf(d.ref) || 'Item', sub: [refOf(d.ref), d.stage, AG.label(d.tab)].filter(Boolean).join(' · ') }); });
+    ag.items.forEach((d) => { if (d.tab !== lt || d.done || onHold(d) || shut(d)) return; out.agenda.push({ kind: 'ag', d, est: estOf(d.factory) || epEst(refOf(d.ref) ? EP.byRef(refOf(d.ref))[0] : null), date: ltDate, title: d.factory || refOf(d.ref) || 'Item', sub: [refOf(d.ref), d.stage, AG.label(d.tab)].filter(Boolean).join(' · ') }); });
     Object.entries(TD.jobs).forEach(([key, j]) => {
       if (j.type !== 'Technical') return;
       const base = { kind: 'job', key, j, title: `Job ${j.job}`, sub: j.description || '' };
       if (ISO.test(j.opened || '')) out.techIn.push({ ...base, date: j.opened });
       if (j.status === 'Done') { const dt = String(j.done_at || '').slice(0, 10) || j.last_update; if (ISO.test(dt || '')) out.techDone.push({ ...base, date: dt }); }
     });
+    // The estate filter applies to the endorsement figures only; technical jobs always show every estate.
+    const END = ['received', 'agenda', 'principle', 'nol', 'refused'];
+    M.estates = [...new Set(END.flatMap((k) => out[k]).map((e) => e.est).filter((e) => e && e !== 'VARIOUS'))].sort();
+    if (M.est) END.forEach((k) => { out[k] = out[k].filter((e) => e.est === M.est); });
     return out;
   }
   async function loadAgenda() {
@@ -3185,7 +3248,12 @@ const ST = (() => {
     $('st-year').replaceChildren(...years().map((v) => h('option', { value: v, selected: v === M.y }, String(v))));
     $('st-month').replaceChildren(...LONG.map((l, i) => h('option', { value: i + 1, selected: M.m === i + 1 }, l)));
     $('st-from').value = M.from; $('st-to').value = M.to;
-    $('st-lede').textContent = `${R.name} · compared with ${R.prev.name}` + (M.ag ? '' : ' · loading the agenda…');
+    // a saved estate that no longer has endorsements (once the data has loaded) goes back to All estates
+    if (M.est && M.estates.length && !M.estates.includes(M.est)) { M.est = ''; ls.set('st-estate', ''); }
+    const ests = M.est && !M.estates.includes(M.est) ? [...M.estates, M.est] : M.estates;
+    $('st-estate').replaceChildren(h('option', { value: '' }, 'All estates'), ...ests.map((e) => h('option', { value: e, selected: e === M.est }, e)));
+    $('st-estate').value = M.est;
+    $('st-lede').textContent = `${M.est ? 'Endorsements: ' + M.est + ' estate · ' : ''}${R.name} · compared with ${R.prev.name}` + (M.ag ? '' : ' · loading the agenda…');
     // figure cards
     $('st-figs').replaceChildren(...METRICS.map((x) => {
       const n = count(ev[x.key], R.from, R.to), p = count(ev[x.key], R.prev.from, R.prev.to), d = n - p;
@@ -3217,7 +3285,7 @@ const ST = (() => {
     $('st-t-sub').textContent = R.chartNote;
     // detail list for the chosen figure
     const met = METRICS.find((x) => x.key === M.metric), list = ev[M.metric].filter((e) => within(e, R.from, R.to)).sort((a, b) => b.date.localeCompare(a.date) || String(a.title).localeCompare(String(b.title)));
-    $('st-list-h').textContent = `${met.label} · ${R.name}`; $('st-list-n').textContent = `${list.length} ${list.length === 1 ? 'item' : 'items'}`;
+    $('st-list-h').textContent = `${met.label} · ${M.est && !M.metric.startsWith('tech') ? M.est + ' · ' : ''}${R.name}`; $('st-list-n').textContent = `${list.length} ${list.length === 1 ? 'item' : 'items'}`;
     $('st-list').replaceChildren(...(list.length ? list.map((e) => h('li', null, h('button', { type: 'button', onclick: () => open(e) }, h('span', { class: 'd' }, fmt(e.date)), h('b', null, e.title), h('span', { class: 's' }, e.sub + (e.note ? ` (${e.note})` : ''))))) : [h('li', { class: 'empty' }, 'Nothing in this period.')]));
   }
   function open(e) {
@@ -3229,6 +3297,7 @@ const ST = (() => {
   $('st-mode-m').addEventListener('click', () => setMode('month'));
   $('st-mode-p').addEventListener('click', () => setMode('period'));
   $('st-year').addEventListener('change', (e) => { M.y = +e.target.value; render(); });
+  $('st-estate').addEventListener('change', (e) => { M.est = e.target.value; ls.set('st-estate', M.est); render(); });
   $('st-month').addEventListener('change', (e) => { M.m = +e.target.value; render(); });
   $('st-prev').addEventListener('click', () => { [M.y, M.m] = addMonths(M.y, M.m, -1); render(); });
   $('st-next').addEventListener('click', () => { [M.y, M.m] = addMonths(M.y, M.m, 1); render(); });
