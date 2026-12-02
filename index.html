@@ -507,8 +507,10 @@ span.flag{cursor:default}
 .mtools .iconbtn:hover{background:var(--hover)}
 .mtools .iconbtn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .mtools svg{width:19px;height:19px}
-.mmeas{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);display:flex;gap:10px;align-items:center;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:6px 8px 6px 12px;box-shadow:0 4px 14px rgb(0 0 0/.12);max-width:calc(100% - 20px);font-variant-numeric:tabular-nums}
-.mmeas .hint{color:var(--mute);font-size:12px}
+.mmeas{position:absolute;left:10px;right:10px;bottom:34px;margin:0 auto;width:fit-content;max-width:calc(100% - 20px);box-sizing:border-box;display:grid;grid-template-columns:minmax(0,auto) auto;column-gap:12px;row-gap:2px;align-items:center;background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:6px 8px 6px 12px;box-shadow:0 4px 14px rgb(0 0 0/.12);max-width:calc(100% - 20px);font-variant-numeric:tabular-nums}
+.mmeas b{grid-column:1;min-width:0;overflow-wrap:break-word;white-space:pre-line}
+.mmeas .hint{grid-column:1;color:var(--mute);font-size:12px}
+.mmeas .btn{grid-column:2;grid-row:1 / span 2;white-space:nowrap;flex:none}
 .mmeas .hint:empty{display:none}
 #map-svg .meas-line{fill:none;stroke:#111;stroke-width:2;stroke-dasharray:7 4}
 #map-svg .meas-area{fill:#111;fill-opacity:.1;stroke:none}
@@ -869,7 +871,7 @@ h1{font-size:28px}
 <script type="application/json" id="old-eps">[]</script>
 
 <script>
-/* app v14 */
+/* app v15 */
 /* EP Tracker (SYNC): local runtime for the stand-alone app.
    Replaces window.claude.use(...) with versions that keep the data on this device (IndexedDB) and
    sync it automatically through one data file in OneDrive: by the OneDrive folder on a computer
@@ -3655,7 +3657,7 @@ const MAP = (() => {
     if (m.kind === 'line') return p.length < 2 ? 'Click the map to start measuring' : 'Total ' + fmtLen(len);
     if (p.length < 3) return 'Click the corners of the area';
     const per = len + Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]);
-    return `Area ${fmtArea(areaOf(p))} · perimeter ${fmtLen(per)}`;
+    return `Area ${fmtArea(areaOf(p)).replace(/ (ha|m²)/g, '\u00a0$1')}\nPerimeter ${fmtLen(per)}`;
   }
   function measPaint(kids) {
     const m = M.meas; if (!m) return;
@@ -3675,7 +3677,7 @@ const MAP = (() => {
     const box = $('map-meas');
     if (!M.meas) { box.hidden = true; ['mt-line', 'mt-area'].forEach((id) => $(id).setAttribute('aria-pressed', 'false')); return; }
     box.hidden = false; $('mt-line').setAttribute('aria-pressed', String(M.meas.kind === 'line')); $('mt-area').setAttribute('aria-pressed', String(M.meas.kind === 'area'));
-    box.replaceChildren(h('b', null, measText()), h('span', { class: 'hint' }, M.meas.done ? '' : 'Double-click the last point to finish'), h('button', { type: 'button', class: 'btn sm', onclick: () => { M.meas = null; measShow(); paintTop(); } }, 'Clear'));
+    box.replaceChildren(h('b', null, measText()), h('span', { class: 'hint' }, M.meas.done ? '' : (matchMedia('(pointer:coarse)').matches ? 'Double-tap the last point to finish' : 'Double-click the last point to finish')), h('button', { type: 'button', class: 'btn sm', onclick: () => { M.meas = null; measShow(); paintTop(); } }, 'Clear'));
   }
   function measStart(kind) {
     if (M.meas && M.meas.kind === kind) { M.meas = null; } else { if (M.draw) cancelDraw(); M.edit = null; M.snap = null; M.meas = { kind, pts: [], cursor: null, done: false }; }
