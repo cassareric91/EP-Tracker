@@ -605,9 +605,9 @@ html,body{height:auto}
 #ep-years>button:not([aria-selected=true]){background:var(--sheet)}
 #ep-years .ylab{background:var(--soft)}
 #ag-tabs{flex-wrap:wrap;overflow:visible;gap:6px}
-#map-pane{display:block}
+#map-pane{display:block;overflow:visible;overscroll-behavior:auto}
 .map{height:62vh;margin-bottom:12px}
-.map-side{overflow:visible}
+.map-side{overflow:visible;max-height:none}
 h1{font-size:28px}
 .fig dd{font-size:20px}
 .fig{padding-right:14px;margin-right:14px}
@@ -869,7 +869,7 @@ h1{font-size:28px}
 <script type="application/json" id="old-eps">[]</script>
 
 <script>
-/* app v11 */
+/* app v14 */
 /* EP Tracker (SYNC): local runtime for the stand-alone app.
    Replaces window.claude.use(...) with versions that keep the data on this device (IndexedDB) and
    sync it automatically through one data file in OneDrive: by the OneDrive folder on a computer
@@ -3383,6 +3383,9 @@ const MAP = (() => {
   /* ---------- side panel: list, editor ---------- */
   function side() {
     const box = $('map-side');
+    // A different site or list starts at the top of the panel.
+    const key = [M.snap ? 'snap' : '', M.draw ? 'draw' : '', M.edit ? 'edit' : '', M.draft ? 'draft' : '', M.sel || '', (M.stack || []).join()].join('|');
+    if (key !== M.sideKey) { M.sideKey = key; box.scrollTop = 0; }
     if (M.snap) { box.replaceChildren(...snapPanel()); return; }
     if (M.draw) { box.replaceChildren(h('h2', null, 'Drawing a boundary' + (M.drawFor ? ' for ' + M.drawFor : '')), h('p', { class: 'msg' }, 'Click the map to add corners. Click the first corner, or press Finish, to close the shape. Backspace removes the last corner; Esc cancels.'), h('p', { class: 'msg' }, `${M.draw.pts.length} ${M.draw.pts.length === 1 ? 'corner' : 'corners'} so far.`), h('div', { class: 'uacts' }, h('button', { type: 'button', class: 'btn primary', disabled: M.draw.pts.length < 3, onclick: finishDraw }, 'Finish'), h('button', { type: 'button', class: 'btn', disabled: !M.draw.pts.length, onclick: () => { M.draw.pts.pop(); paintTop(); side(); } }, 'Undo corner'), h('button', { type: 'button', class: 'btn', onclick: cancelDraw }, 'Cancel'))); return; }
     if (M.edit) { box.replaceChildren(h('h2', null, 'Editing the shape'), h('p', { class: 'msg' }, 'Drag a corner to move it. Drag a small dot on an edge to add a corner there. Right-click a corner to remove it.'), h('p', { class: 'msg' }, 'Area ' + area(areaOf(M.edit.pts))), h('div', { class: 'uacts' }, h('button', { type: 'button', class: 'btn primary', onclick: saveShape }, 'Save shape'), h('button', { type: 'button', class: 'btn', onclick: () => { M.edit = null; paintTop(); side(); } }, 'Cancel'))); return; }
