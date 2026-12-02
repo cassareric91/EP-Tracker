@@ -1,5 +1,5 @@
 {
-  "name": "EP Tracker SYNC",
+  "name": "EP Tracker",
   "short_name": "EP Tracker",
   "description": "EP List, To-Do, Committee Agenda, Mapping and Statistics, synced through OneDrive.",
   "start_url": "./",

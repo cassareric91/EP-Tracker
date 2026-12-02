@@ -1,7 +1,7 @@
-EP Tracker SYNC – stand-alone app (version 9)
+EP Tracker – stand-alone app (version 11)
 ===================================================
 
-This is the EP Tracker (SYNC) as an app of its own. It works without the internet and
+This is the EP Tracker as an app of its own. It works without the internet and
 without Claude, keeps its data on each device, and keeps every device up to date through
 one data file in your OneDrive:
 
@@ -22,7 +22,7 @@ and the latest data is fetched when the app opens or you come back to it.
      icon in the address bar).
    - Android (Chrome): open the site, then ⋮ › Install app.
    - iPhone or iPad (Safari): open the site, tap Share, then Add to Home Screen.
-   You can also just open EP-Tracker-SYNC.html on a computer, without installing.
+   You can also just open EP-Tracker.html on a computer, without installing.
 
 3. MOVE YOUR DATA IN (once, on the first device)
    In the online EP Tracker (SYNC) on claude.ai, choose ⋮ › Export all data. In the app,
@@ -37,7 +37,7 @@ and the latest data is fetched when the app opens or you come back to it.
    - Tip: in OneDrive, right-click the EP Tracker SYNC folder › Always keep on this device.
    Phones, tablets and other browsers sign in to Microsoft instead. That needs a one-time
    app registration (portal.azure.com › Microsoft Entra ID › App registrations):
-   - New registration, name EP Tracker SYNC.
+   - New registration, name EP Tracker.
    - Redirect URI: Single-page application (SPA), exactly the address of your site, for
      example https://yourname.github.io/ep-tracker-sync/  (the Cloud sync window shows it).
    - API permissions › Microsoft Graph › Delegated: Files.ReadWrite, offline_access, User.Read.
