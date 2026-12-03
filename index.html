@@ -874,8 +874,8 @@ h1{font-size:28px}
 <script type="application/json" id="old-eps">[]</script>
 
 <script>
-/* app v17 */
-window.EPT_APP_VERSION = "17";
+/* app v18 */
+window.EPT_APP_VERSION = "18";
 /* EP Tracker (SYNC): local runtime for the stand-alone app.
    Replaces window.claude.use(...) with versions that keep the data on this device (IndexedDB) and
    sync it automatically through one data file in OneDrive: by the OneDrive folder on a computer
@@ -2348,7 +2348,8 @@ const TD = (() => {
     li.append(h('input', { type: 'checkbox', class: 'tick', id: 'tick-' + key, checked: done, disabled: !S.canWrite || M.pending.has(key), 'aria-label': (done ? 'Reopen job ' : 'Mark completed: job ') + j.job, onchange: (e) => toggle(key, e.target.checked) }));
     const task = h('span', { class: 'task' }, j.description || 'Job ' + j.job);
     if (ed) editable(task, 'text', j.description || '', (v) => v.trim() ? commit(key, (d) => { d.description = v.trim(); }, { action: 'Description changed', before: j.description, after: v.trim() }) : false);
-    const main = h('div', { class: 'main' }, task, j.current_note ? h('span', { class: 'memo' }, j.current_note) : null);
+    // A completed job shows no current note (it is kept, and shows again if the job is reopened).
+    const main = h('div', { class: 'main' }, task, j.current_note && !done ? h('span', { class: 'memo' }, j.current_note) : null);
     const tags = h('div', { class: 'tags' });
     if (j.estate) { const et = h('span', { class: 'tag' }, j.estate); if (ed) editable(et, 'text', j.estate === 'Unassigned' ? '' : j.estate, (v) => commit(key, (d) => { d.estate = v; }, { action: 'Estate changed', before: j.estate, after: v.trim().toUpperCase() || 'Unassigned' })); tags.append(et); }
     if (j.status === 'Halted') tags.append(h('span', { class: 'tag bad' }, 'Halted'));
@@ -3335,7 +3336,8 @@ const MAP = (() => {
   // With a linked EP, the site number comes from the EP List and the notes from the latest step of its To-Do job.
   const stepOf = (r) => { if (!r) return null; const j = TD.linked(r).map((x) => x.job).sort((a, b) => String(b.last_update || '').localeCompare(String(a.last_update || '')))[0]; const s = j && Array.isArray(j.steps) && j.steps.length ? j.steps[j.steps.length - 1] : null; return s ? { job: j.job, ...s } : null; };
   const nameOf = (site) => { const r = epOf(site); return (r && (r.factory || '').trim()) || site.name || ''; };
-  const notesOf = (site) => { const s = stepOf(epOf(site)); return s ? (s.note || '').trim() : (site.notes || ''); };
+  // Description of works: the linked EP's description from the EP List, or the site's own text when no EP is linked.
+  const notesOf = (site) => { const r = epOf(site); return r && String(r.description || '').trim() ? String(r.description).trim() : (site.notes || ''); };
   const titleOf = (site) => nameOf(site) || refOf(site.ep) || 'Site';
   const ptsOf = (site) => { const p = site.points || [], out = []; for (let i = 0; i + 1 < p.length; i += 2) out.push(toW(p[i + 1], p[i])); return out; };
   const flat = (w) => w.flatMap(([x, y]) => { const [lon, lat] = toLL(x, y); return [+lat.toFixed(6), +lon.toFixed(6)]; });
@@ -3473,13 +3475,13 @@ const MAP = (() => {
     const ep = h('input', { type: 'text', id: 'site-ep', value: site.ep || '', placeholder: 'e.g. EP091/26', disabled: !can, maxLength: 12 });
     const epInfo = h('span', { class: 'msg', id: 'site-ep-info' });
     const lay = h('select', { id: 'site-layer', disabled: !can }, ...statuses().map(([k, l]) => h('option', { value: k }, l)));
-    const notes = h('textarea', { id: 'site-notes', rows: 3, value: site.notes || '', disabled: !can, placeholder: 'Notes about this site' });
+    const notes = h('textarea', { id: 'site-notes', rows: 3, value: site.notes || '', disabled: !can, placeholder: 'Description of works' });
     name.addEventListener('input', () => { if (!name.readOnly) ownName = name.value; });
     notes.addEventListener('input', () => { if (!notes.readOnly) ownNotes = notes.value; });
     const showEp = () => { const ref = refOf(ep.value), r = ref ? EP.byRef(ref)[0] : null; lay.disabled = !can || !!r; lay.value = r ? EP.statusOf(r) : (site.layer || 'Received');
       const fac = r && (r.factory || '').trim(), st = stepOf(r);
       name.readOnly = !!fac; name.value = fac || ownName;
-      notes.readOnly = !!st; notes.value = st ? (st.note || '').trim() : ownNotes;  epInfo.textContent = !ep.value.trim() ? 'No EP linked: pick the layer below.' : !ref ? 'Not an EP number (e.g. EP091/26).' : r ? '' : `${ref} is not in the EP List yet: pick the layer below.`; };
+      const dw = r && String(r.description || '').trim(); notes.readOnly = !!dw; notes.value = dw || ownNotes; notes.title = dw ? 'From the EP List. Change it there.' : '';  epInfo.textContent = !ep.value.trim() ? 'No EP linked: pick the layer below.' : !ref ? 'Not an EP number (e.g. EP091/26).' : r ? '' : `${ref} is not in the EP List yet: pick the layer below.`; };
     ep.addEventListener('input', () => { showEp(); epInfo.hidden = !epInfo.textContent; }); showEp(); epInfo.hidden = !epInfo.textContent;
     const err = h('div', { class: 'err', hidden: true });
     const save = async () => {
@@ -3492,7 +3494,7 @@ const MAP = (() => {
       } catch (e) { writeError(e, 'The site'); }
     };
     const out = [h('div', { class: 'side-h' }, h('span', { class: 'sw', style: `background:${colorOf(layer)}` }), h('h2', null, isNew ? 'New site' : titleOf(site)), !isNew && M.stack && M.stack.length > 1 && M.stack.includes(site.id) ? h('button', { type: 'button', class: 'btn sm', onclick: () => { M.sel = null; M.delAsk = false; paintSites(); side(); } }, `All ${M.stack.length} here`) : null, h('button', { type: 'button', class: 'btn sm', onclick: () => { M.draft = null; M.sel = null; M.stack = null; M.delAsk = false; paintSites(); side(); } }, isNew ? 'Discard' : 'Close')),
-      h('label', { class: 'fld' }, 'EP number', ep), epInfo, h('label', { class: 'fld' }, 'Site number', name), h('label', { class: 'fld' }, 'Layer', lay), h('label', { class: 'fld' }, 'Notes', notes), err];
+      h('label', { class: 'fld' }, 'EP number', ep), epInfo, h('label', { class: 'fld' }, 'Site number', name), h('label', { class: 'fld' }, 'Layer', lay), h('label', { class: 'fld' }, 'Description of works', notes), err];
     if (linked && !isNew) out.push(h('p', { class: 'msg' }, refBtn(refOf(site.ep), 'tag')));
     if (can) out.push(h('div', { class: 'uacts', style: 'flex-wrap:wrap' }, h('button', { type: 'button', class: 'btn primary', onclick: save }, isNew ? 'Save site' : 'Save changes'), !isNew ? h('button', { type: 'button', class: 'btn', onclick: () => { M.edit = { id: site.id, pts: ptsOf(site) }; paintTop(); side(); } }, 'Edit shape') : null, !isNew ? h('button', { type: 'button', class: 'btn', onclick: () => zoomTo(site) }, 'Zoom to') : null,
       !isNew && !M.delAsk ? h('button', { type: 'button', class: 'btn danger', onclick: () => { M.delAsk = true; side(); } }, 'Delete') : null));
@@ -3523,7 +3525,7 @@ const MAP = (() => {
       const row = (k, v) => (v ? h('div', { class: 'kv' }, h('span', null, k), typeof v === 'string' ? h('b', null, v) : v) : null);
       const card = h('div', { class: 'stk' },
         h('div', { class: 'side-h' }, h('span', { class: 'sw', style: `background:${colorOf(st)}` }), h('h3', null, titleOf(site)), h('button', { type: 'button', class: 'btn sm', onclick: () => { M.sel = site.id; M.delAsk = false; paintSites(); side(); } }, 'Open')),
-        row('EP number', ref ? refBtn(ref, 'tag') : (site.ep || '')), row('Site number', nameOf(site)), row('Tenant', ref ? ten : null), row('Status', labelOf(st)), row('Area', area(areaOf(ptsOf(site)))), row('Locality', (() => { try { const w = ptsOf(site); return (M.base && locOf(w.reduce((t, q) => t + q[0], 0) / w.length, w.reduce((t, q) => t + q[1], 0) / w.length)) || ''; } catch (e) { return ''; } })()), notes && st !== 'Completed' ? h('p', { class: 'msg nt' }, notes) : null);
+        row('EP number', ref ? refBtn(ref, 'tag') : (site.ep || '')), row('Site number', nameOf(site)), row('Tenant', ref ? ten : null), row('Status', labelOf(st)), row('Area', area(areaOf(ptsOf(site)))), row('Locality', (() => { try { const w = ptsOf(site); return (M.base && locOf(w.reduce((t, q) => t + q[0], 0) / w.length, w.reduce((t, q) => t + q[1], 0) / w.length)) || ''; } catch (e) { return ''; } })()), notes ? h('div', { class: 'kv' }, h('span', null, 'Works'), h('b', { style: 'font-weight:400' }, notes)) : null);
       const path = () => svg.querySelector(`path.site[data-id="${CSS.escape(site.id)}"]`);
       card.addEventListener('mouseenter', () => { const p = path(); if (p) p.classList.add('hov'); });
       card.addEventListener('mouseleave', () => { const p = path(); if (p) p.classList.remove('hov'); });
