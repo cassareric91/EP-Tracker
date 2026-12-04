@@ -835,6 +835,7 @@ h1{font-size:28px}
       <label class="fld">Factory Number<input id="f-factory"></label>
       <label class="fld full">Description of works<input id="f-description"></label>
       <label class="fld">Reception date<input type="date" id="f-received"></label>
+      <label class="fld">Tenant<input id="f-tenant" list="tenants" placeholder="Tenant name"></label>
       <label class="fld">Contract type<input id="f-contract" list="contracts" placeholder="ED, EP, LA, N/A"></label>
       <label class="fld">Endorsement in principle<input type="date" id="f-in_principle"></label>
     </div>
@@ -860,6 +861,7 @@ h1{font-size:28px}
     <button class="btn primary" type="button" id="d-save">Save</button>
   </div>
 </aside>
+<datalist id="tenants"></datalist>
 <datalist id="contracts"><option value="ED"><option value="EP"><option value="LA"><option value="N/A"></datalist>
 
 <aside class="drawer" id="refp" hidden role="dialog" aria-modal="true" aria-labelledby="ref-title">
@@ -874,8 +876,8 @@ h1{font-size:28px}
 <script type="application/json" id="old-eps">[]</script>
 
 <script>
-/* app v18 */
-window.EPT_APP_VERSION = "18";
+/* app v19 */
+window.EPT_APP_VERSION = "19";
 /* EP Tracker (SYNC): local runtime for the stand-alone app.
    Replaces window.claude.use(...) with versions that keep the data on this device (IndexedDB) and
    sync it automatically through one data file in OneDrive: by the OneDrive folder on a computer
@@ -1992,10 +1994,10 @@ const EP = (() => {
   const STATUSES = [['Completed', 'Completed', '--ok'], ['In principle', 'Endorsed in principle', '--principle'], ['Received', 'Received', '--received'], ['Auth. Issue', 'Auth. Issue', '--warn'], ['On Hold', 'On Hold', '--hold'], ['Refused', 'Refused', '--bad'], ['Closed', 'Closed', '--closed']];
   const COLOR = Object.fromEntries(STATUSES.map(([k, , c]) => [k, `var(${c})`]));
   const CLEAR = [['crpd', 'CRPD'], ['cpd', 'CPD'], ['fire_vent', 'Fire & Ventilation'], ['tm_aviation', 'TM Aviation'], ['tm_new_opening', 'TM New opening'], ['enemalta', 'Enemalta'], ['sch', 'SCH'], ['era', 'ERA'], ['rews', 'REWS'], ['fssa', 'FSSA'], ['indis_pv', 'INDIS PV Panels'], ['works_agreement', 'Works Agreement']];
-  const TEXT = ['ep', 'factory', 'description', 'received', 'contract', 'in_principle', 'nol', 'comments', 'progress'];
+  const TEXT = ['ep', 'factory', 'description', 'received', 'tenant', 'contract', 'in_principle', 'nol', 'comments', 'progress'];
   const FIXED = [2025, 2026, 2027];
   const EDF = { factory: ['Factory number', 'text'], description: ['Description', 'text'], received: ['Reception date', 'date'], contract: ['Contract type', 'text'], in_principle: ['Endorsement in principle', 'date'], nol: ['No Objection letter', 'date'], comments: ['Comments', 'text'] };
-  const LABEL = { ep: 'EP number', progress: 'Progress', ...Object.fromEntries(Object.entries(EDF).map(([k, v]) => [k, v[0]])) };
+  const LABEL = { ep: 'EP number', progress: 'Progress', tenant: 'Tenant', ...Object.fromEntries(Object.entries(EDF).map(([k, v]) => [k, v[0]])) };
   const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>';
   const snap = (r) => [{ op: 'set', path: 'eps/' + r.id, data: noId(r) }];
   const show = (k, v) => EDF[k] && EDF[k][1] === 'date' ? fmt(v) : (v || '');
@@ -2125,7 +2127,7 @@ const EP = (() => {
       if (done) return; done = true;
       const v = (kind === 'date' && !touched && old && !ISO.test(old)) ? old : inp.value.trim();
       if (!keep || v === old) { render(); return; }
-      try { await S.db.collection('eps').doc(r.id).update(merged ? { comments: v, progress: '', updatedAt: now() } : { [f]: v, updatedAt: now() }); LOG.rec({ kind: 'ep', ref: refOf(r.ep), target: r.id, title: r.ep, action: label + ' changed', before: show(f, old), after: show(f, v), undo: snap(r) }); }
+      try { await S.db.collection('eps').doc(r.id).update(merged ? { comments: v, progress: '', updatedAt: now() } : { [f]: v, updatedAt: now() }); LOG.rec({ kind: 'ep', ref: refOf(r.ep), target: r.id, title: r.ep, action: label + ' changed', before: show(f, old), after: show(f, v), undo: snap(r) }); if (f === 'contract' && refOf(r.ep)) AG.linkFromEp(refOf(r.ep), { contract_type: v }).catch(() => {}); }
       catch (x) { writeError(x, label); }
       render();
     };
@@ -2197,6 +2199,13 @@ const EP = (() => {
     $('d-agenda').hidden = !S.canWrite || !r;
     hist(r);
     $('d-save').hidden = !S.canWrite; $('d-del').hidden = !S.canWrite || !r; $('d-confirm').hidden = true; $('d-cancel').textContent = S.canWrite ? 'Cancel' : 'Close'; $('f-err').hidden = true;
+    // Tenant and contract type are shared with the Committee Agenda: suggest its tenants, and show the agenda's tenant for an EP that has none yet.
+    Promise.resolve(AG.all()).then((items) => {
+      const names = [...new Set([...(items || []).map((d) => String(d.tenant || '').trim()), ...M.rows.map((x) => String(x.tenant || '').trim())].filter(Boolean))].sort((a, b) => a.localeCompare(b));
+      $('tenants').replaceChildren(...names.map((n) => h('option', { value: n })));
+      if (r && M.editing === r.id) { const ag = AG.linkedValues(items, refOf(r.ep)), t = $('f-tenant'), c = $('f-contract');
+        if (!t.value && !t.dataset.touched && ag.tenant) t.value = ag.tenant; if (!c.value && !c.dataset.touched && ag.contract_type) c.value = ag.contract_type; }
+    }).catch(() => {});
     drawerStatus(); $('scrim').hidden = false; $('drawer').hidden = false;
     (S.canWrite ? $('f-ep') : $('d-close')).focus();
   }
@@ -2229,6 +2238,8 @@ const EP = (() => {
       const changed = isNew ? [] : TEXT.concat(CLEAR.map((c) => c[0])).filter((k) => String(prev[k] || '') !== String(o[k] || '')).map((k) => LABEL[k] || (CLEAR.find((c) => c[0] === k) || [k, k])[1]);
       close();
       LOG.rec({ kind: 'ep', ref: refOf(o.ep), target: id, title: o.ep, action: isNew ? 'Created' + note : 'Edited', after: changed.join(', '), undo });
+      { const lp = {}; if (String((prev || {}).tenant || '') !== o.tenant) lp.tenant = o.tenant; if (String((prev || {}).contract || '') !== o.contract) lp.contract_type = o.contract;
+        if (Object.keys(lp).length && refOf(o.ep)) AG.linkFromEp(refOf(o.ep), lp).catch(() => {}); }
     } catch (e) {
       if (e && e.code === 'invalid_argument') { S.canWrite = false; applyWrite(); err("You can't change this list. Ask the owner for edit access."); }
       else if (e && e.code === 'quota_exceeded') err('The list is full, so this EP was not added. Delete an old EP first.');
@@ -2262,7 +2273,7 @@ const EP = (() => {
     get year() { return M.year; }, set year(y) { M.year = y; },
     start() {
       S.db.doc('meta/ep-years').onSnapshot((x) => { const ys = x.exists && Array.isArray(x.data().years) ? x.data().years.filter((y) => Number.isInteger(y) && y > 2000 && y < 2200) : []; if (String(ys) !== String(M.extra || [])) { M.extra = ys; render(); } }, () => {});
-      S.db.collection('eps').onSnapshot((snap) => { M.rows = snap.docs.map((d) => ({ id: d.id, ...d.data() })); M.loaded = true; FU.update(); invalidate('ep', 'agenda', 'map', 'stats'); IO.check(); if (!(snap.metadata && snap.metadata.fromCache)) OLD.run(); }, () => { M.loaded = true; invalidate('ep'); });
+      S.db.collection('eps').onSnapshot((snap) => { M.rows = snap.docs.map((d) => ({ id: d.id, ...d.data() })); M.loaded = true; setTimeout(() => LINK.run(), 1500); FU.update(); invalidate('ep', 'agenda', 'map', 'stats'); IO.check(); if (!(snap.metadata && snap.metadata.fromCache)) OLD.run(); }, () => { M.loaded = true; invalidate('ep'); });
     },
     noDb() { M.loaded = true; render(); },
     get loaded() { return M.loaded; }, get rows() { return M.rows; },
@@ -2272,6 +2283,17 @@ const EP = (() => {
     refreshHist() { if (!$('drawer').hidden && M.editing) hist(M.rows.find((x) => x.id === M.editing)); },
     openRef(ref) { const r = M.rows.find((x) => (x.ep || '').toUpperCase() === ref); if (r) this.openRow(r.id); },
     showSearch(q) { $('ep-q').value = q; render(); },
+    // The Committee Agenda's tenant / contract type changed for an EP: copy them to the EP List row(s).
+    async linkFromAgenda(ref, patch, why) {
+      if (!S.db || !S.canWrite || !ref) return 0; let n = 0;
+      for (const r of M.rows.filter((x) => refOf(x.ep) === ref)) {
+        const up = {}; if ('tenant' in patch && String(r.tenant || '') !== String(patch.tenant || '')) up.tenant = patch.tenant || ''; if ('contract_type' in patch && String(r.contract || '') !== String(patch.contract_type || '')) up.contract = patch.contract_type || '';
+        if (!Object.keys(up).length) continue;
+        await S.db.collection('eps').doc(r.id).update({ ...up, updatedAt: now() }); n++;
+        LOG.rec({ kind: 'ep', ref, target: r.id, title: r.ep, action: Object.keys(up).map((k) => LABEL[k]).join(' and ') + ' set ' + (why || 'from the Committee Agenda'), after: Object.values(up).join(' · '), undo: snap(r) });
+      }
+      return n;
+    },
     async setField(r, f, v, why) { await S.db.collection('eps').doc(r.id).update({ [f]: v, updatedAt: now() }); LOG.rec({ kind: 'ep', ref: refOf(r.ep), target: r.id, title: r.ep, action: (LABEL[f] || f) + ' set' + (why ? ' ' + why : ''), before: show(f, r[f]), after: show(f, v), undo: snap(r), quiet: true }); },
     openRow(id) {
       const r = M.rows.find((x) => x.id === id); if (!r) return;
@@ -2282,6 +2304,33 @@ const EP = (() => {
     },
   };
 })();
+
+/* ================= EP List ⇄ Committee Agenda ================= */
+/* One-time alignment: each EP's contract type (and tenant) is set from the Committee Agenda, newest meeting first.
+   Afterwards the two stay in step through EP.linkFromAgenda / AG.linkFromEp. A record in meta/ marks it done. */
+const LINK = { started: false, async run() {
+  if (this.started || !S.canWrite || !S.db || !EP.loaded) return;
+  // In the app with cloud sync, wait for the first sync so the shared data is in before anything is changed.
+  if (SA && window.__sync) { const st = window.__sync.state(); if (st.state !== 'off' && !(st.live && st.at)) { if (!this.wait) { this.wait = () => this.run(); window.addEventListener('ept-sync', this.wait); } return; } }
+  this.started = true; if (this.wait) window.removeEventListener('ept-sync', this.wait);
+  try {
+    const flag = await S.db.doc('meta/ep-agenda-link').get(); if (flag.exists) return;
+    const items = await AG.all(), refs = [...new Set(items.map((d) => refOf(d.ref)).filter(Boolean))];
+    let nC = 0, nT = 0; const undo = [];
+    for (const ref of refs) {
+      const ag = AG.linkedValues(items, ref);
+      for (const r of EP.rows.filter((x) => refOf(x.ep) === ref)) {
+        const up = {}; if (ag.contract_type && String(r.contract || '').trim() !== ag.contract_type) up.contract = ag.contract_type; if (ag.tenant && String(r.tenant || '').trim() !== ag.tenant) up.tenant = ag.tenant;
+        if (!Object.keys(up).length) continue;
+        undo.push({ op: 'set', path: 'eps/' + r.id, data: noId(r) });
+        await S.db.collection('eps').doc(r.id).update({ ...up, updatedAt: now() }); if (up.contract) nC++; if (up.tenant) nT++;
+      }
+    }
+    await S.db.doc('meta/ep-agenda-link').set({ at: now(), contracts: nC, tenants: nT });
+    if (undo.length) { LOG.rec({ kind: 'ep', ref: '', target: 'eps', title: 'EP List', action: 'Contract types and tenants copied from the Committee Agenda', after: `${nC} contract ${nC === 1 ? 'type' : 'types'}, ${nT} ${nT === 1 ? 'tenant' : 'tenants'}`, undo });
+      toast(`EP List updated from the Committee Agenda: ${nC} contract ${nC === 1 ? 'type' : 'types'} and ${nT} ${nT === 1 ? 'tenant' : 'tenants'}.`); }
+  } catch (e) { this.started = false; }
+} };
 
 /* ================= TO-DO ================= */
 const TD = (() => {
@@ -2782,6 +2831,11 @@ const AG = (() => {
     try {
       await M.col.doc(id).update({ ...patch, updatedAt: now() }); status(msg || 'Saved');
       if (log && old) logItem(old, msg, before, after, [{ op: 'set', path: 'agenda_items/' + id, data: noId(old) }]);
+      // Tenant and contract type are shared with the EP List: copy a change to the EP with this reference.
+      { const cur = { ...(old || {}), ...patch }, ref = refOf(cur.ref), lp = {};
+        if ('tenant' in patch) lp.tenant = cur.tenant || ''; if ('contract_type' in patch) lp.contract_type = cur.contract_type || '';
+        if ('ref' in patch && ref) { if (String(cur.tenant || '').trim()) lp.tenant = cur.tenant; if (String(cur.contract_type || '').trim()) lp.contract_type = cur.contract_type; }
+        if (ref && Object.keys(lp).length) EP.linkFromAgenda(ref, lp).catch(() => {}); }
       return true;
     } catch (e) { werr(e); return false; }
   }
@@ -3011,7 +3065,7 @@ const AG = (() => {
         const prior = all.filter((x) => fac && String(x.factory || '').trim().toUpperCase() === fac).sort((a, b) => M.tabs.indexOf(b.tab) - M.tabs.indexOf(a.tab))[0] || {};
         const order = Math.max(0, ...all.filter((x) => x.tab === t && x.stage === stage.value).map((x) => x.order ?? 0)) + 1;
         const ref = M.col.doc();
-        const item = { tab: t, stage: stage.value, order, factory: r.factory || '', ref: ep, tenant: prior.tenant || '', contract_type: prior.contract_type || '', comments: com.value.trim(), committee_instructions: '', legal: false, finance: false, insurance: false, compliance: false, enforcement: false, fromEp: r.id, updatedAt: now() };
+        const item = { tab: t, stage: stage.value, order, factory: r.factory || '', ref: ep, tenant: r.tenant || prior.tenant || '', contract_type: r.contract || prior.contract_type || '', comments: com.value.trim(), committee_instructions: '', legal: false, finance: false, insurance: false, compliance: false, enforcement: false, fromEp: r.id, updatedAt: now() };
         await ref.set(item); M.allAt = 0;
         logItem({ id: ref.id, ...item }, `Added to ${stage.value} from the EP List`, '', '', [{ op: 'delete', path: 'agenda_items/' + ref.id }], true);
         DLG.close(); toast(`${ep} added to the agenda for ${spoken(t)}.`, false, ['Open', () => { EP.close(); showView('agenda', true); AG.openItem(ref.id, t); }]);
@@ -3033,6 +3087,24 @@ const AG = (() => {
   return {
     render, sendDialog, flowBack,
     all: () => M.col ? loadAll() : Promise.resolve([]),
+    // The newest non-empty tenant and contract type the agenda holds for an EP reference.
+    linkedValues(items, ref) {
+      const mine = (items || []).filter((d) => ref && refOf(d.ref) === ref).sort((a, b) => M.tabs.indexOf(b.tab) - M.tabs.indexOf(a.tab));
+      const pick = (f) => { const d = mine.find((x) => String(x[f] || '').trim()); return d ? String(d[f]).trim() : ''; };
+      return { tenant: pick('tenant'), contract_type: pick('contract_type') };
+    },
+    // The EP List's tenant / contract type changed: copy them to every agenda item for that EP.
+    async linkFromEp(ref, patch) {
+      if (!M.col || !S.canWrite || !ref) return 0; M.allAt = 0; const all = await loadAll(); let n = 0;
+      for (const d of all.filter((x) => refOf(x.ref) === ref)) {
+        const up = {}; for (const k of ['tenant', 'contract_type']) if (k in patch && String(d[k] || '') !== String(patch[k] || '')) up[k] = patch[k] || '';
+        if (!Object.keys(up).length) continue;
+        const old = { ...d }; await M.col.doc(d.id).update({ ...up, updatedAt: now() }); Object.assign(d, up); if (M.items.has(d.id)) M.items.set(d.id, { ...M.items.get(d.id), ...up }); n++;
+        logItem(old, (up.tenant !== undefined && up.contract_type !== undefined ? 'Tenant and contract type' : up.tenant !== undefined ? 'Tenant' : 'Contract type') + ' set from the EP List', '', Object.values(up).join(' · '), [{ op: 'set', path: 'agenda_items/' + d.id, data: noId(old) }], true);
+      }
+      if (n) invalidate('agenda');
+      return n;
+    },
     // For the backup: every meeting tab's saved date (null where no date record exists).
     async meetings() { const out = {}; for (const t of M.tabs) { try { const x = await S.db.doc(meetingId(t)).get(); out[t] = x.exists ? (x.data().date || '') : null; } catch (e) { out[t] = null; } } return out; },
     dropCache() { M.allAt = 0; },
@@ -3533,7 +3605,7 @@ const MAP = (() => {
     });
     // tenants come from the Committee Agenda items for each EP
     Promise.resolve(AG.all()).then((items) => { const m = new Map(); (items || []).forEach((d) => { const ref = refOf(d.ref); if (ref && d.tenant) { const l = m.get(ref) || new Set(); l.add(d.tenant); m.set(ref, l); } });
-      cards.forEach((c) => { const t = c.querySelector('[data-ten]'); if (!t) return; const v = [...(m.get(t.dataset.ten) || [])].join(', '); if (v) { t.textContent = v; t.style.fontWeight = '600'; } else t.closest('.kv').remove(); }); }).catch(() => {});
+      cards.forEach((c) => { const t = c.querySelector('[data-ten]'); if (!t) return; const v = [...(m.get(t.dataset.ten) || [])].join(', ') || String((EP.byRef(t.dataset.ten)[0] || {}).tenant || ''); if (v) { t.textContent = v; t.style.fontWeight = '600'; } else t.closest('.kv').remove(); }); }).catch(() => {});
     return [h('div', { class: 'side-h' }, h('h2', null, `${list.length} sites here`), h('button', { type: 'button', class: 'btn sm', onclick: () => { M.stack = null; M.sel = null; paintSites(); side(); } }, 'Close')),
       h('p', { class: 'msg' }, 'These boundaries overlap where you clicked. Latest first. Choose Open to edit one.'), ...cards];
   }

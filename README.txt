@@ -1,4 +1,4 @@
-EP Tracker – stand-alone app (version 18)
+EP Tracker – stand-alone app (version 19)
 ===================================================
 
 This is the EP Tracker as an app of its own. It works without the internet and
